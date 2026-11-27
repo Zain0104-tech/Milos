@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<!-- iOS 适配：viewport-fit=cover 才能用 env(safe-area-inset-*) -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+<meta name="theme-color" content="#217346">
+<meta name="color-scheme" content="light dark">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+
+<!-- iOS 添加到主屏幕 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="斯多葛">
+<meta name="application-name" content="斯多葛精读">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+
+<!-- 图标 -->
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+
+<title>斯多葛精读</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+
+<div id="app">
+  <!-- 标题栏 -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <span class="logo">Σ</span>
+      <span class="doc-name">斯多葛精读</span>
+      <span class="doc-sub" id="docSub">—</span>
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn tb-msearch" id="btnSearchToggle" title="搜索本章" aria-label="搜索本章">⌕</button>
+      <button class="tb-btn tb-boss" id="btnBoss" title="老板键 (Esc)" aria-label="隐藏为表格"><span class="boss-txt">Esc 隐藏</span><span class="boss-ico" aria-hidden="true">▤</span></button>
+    </div>
+  </header>
+
+  <!-- 工具条（移动端默认收起，点 ⌕ 展开） -->
+  <nav class="toolbar" id="toolbar">
+    <div class="tb-group tb-hide-m">
+      <label class="tb-label">视图</label>
+      <div class="seg" id="segMode">
+        <button data-mode="cols" class="on">双栏</button>
+        <button data-mode="stack">叠放</button>
+        <button data-mode="en">仅英</button>
+        <button data-mode="zh">仅中</button>
+      </div>
+    </div>
+    <div class="tb-sep tb-hide-m"></div>
+    <div class="tb-group tb-hide-m">
+      <label class="tb-label">字号</label>
+      <button class="tb-btn sq" id="fontDown" aria-label="减小字号">A−</button>
+      <span class="tb-val" id="fontVal">14</span>
+      <button class="tb-btn sq" id="fontUp" aria-label="增大字号">A+</button>
+    </div>
+    <div class="tb-sep tb-hide-m"></div>
+    <div class="tb-group tb-hide-m">
+      <label class="tb-label">行距</label>
+      <button class="tb-btn sq" id="lhDown">−</button>
+      <span class="tb-val" id="lhVal">1.7</span>
+      <button class="tb-btn sq" id="lhUp">+</button>
+    </div>
+    <div class="tb-sep tb-hide-m"></div>
+    <div class="tb-group tb-hide-m">
+      <button class="tb-btn" id="btnMark">☆ 书签 <kbd>B</kbd></button>
+      <button class="tb-btn" id="btnPrev">← 上一章</button>
+      <button class="tb-btn" id="btnNext">下一章 →</button>
+    </div>
+    <div class="tb-spacer"></div>
+    <div class="tb-group tb-search">
+      <input id="search" class="tb-input" type="search" placeholder="搜索本章英文或中文…"
+             autocomplete="off" autocorrect="off" autocapitalize="none" enterkeyhint="search">
+      <div class="sr-nav" id="searchNav" hidden>
+        <span class="sr-cnt" id="searchCount">0/0</span>
+        <button class="tb-btn sq sr-btn" id="srPrev" aria-label="上一处">↑</button>
+        <button class="tb-btn sq sr-btn" id="srNext" aria-label="下一处">↓</button>
+        <button class="tb-btn sq sr-btn" id="srClear" aria-label="清空搜索">×</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主体 -->
+  <main class="body">
+    <!-- 目录 -->
+    <aside class="pane pane-left" id="paneLeft">
+      <div class="pane-head">
+        <span>目录</span>
+        <span class="pane-head-r">
+          <span class="muted" id="tocCount"></span>
+          <button class="pane-close" id="tocClose" aria-label="关闭目录">×</button>
+        </span>
+      </div>
+      <!-- 移动端书目切换 -->
+      <div class="toc-books" id="tocBooks"></div>
+      <div class="pane-scroll" id="toc"></div>
+    </aside>
+
+    <!-- 正文 -->
+    <section class="pane pane-read" id="paneRead">
+      <div class="read-head" id="readHead">
+        <span class="rh-book" id="rhBook"></span>
+        <span class="rh-sep">›</span>
+        <span class="rh-chap" id="rhChap"></span>
+      </div>
+      <!-- 本章阅读进度细条 -->
+      <div class="read-prog"><div class="read-prog-fill" id="readProgFill"></div></div>
+      <div class="read-scroll" id="readScroll">
+        <div id="readBody"></div>
+        <div class="read-end" id="readEnd"></div>
+      </div>
+    </section>
+
+    <div id="scrim"></div>
+
+    <!-- 侧栏 -->
+    <aside class="pane pane-right" id="paneRight">
+      <div class="tabs">
+        <button class="tab on" data-tab="word">词义</button>
+        <button class="tab" data-tab="marks">书签</button>
+        <button class="tab" data-tab="vocab">生词</button>
+        <button class="pane-close" id="rightClose" aria-label="关闭侧栏">×</button>
+      </div>
+      <div class="pane-scroll tab-body" id="tabWord">
+        <div class="empty" id="wordEmpty">
+          <p>点击或双击正文任意单词</p>
+          <p class="muted">查词典 · 看词形 · 加入生词本</p>
+        </div>
+        <div id="wordCard" class="word-card" hidden></div>
+      </div>
+      <div class="pane-scroll tab-body" id="tabMarks" hidden>
+        <div class="empty">还没有书签<br><span class="muted">点底部「书签」或按 B 收藏当前句</span></div>
+      </div>
+      <div class="pane-scroll tab-body" id="tabVocab" hidden>
+        <div class="vc-head" id="vcHead" hidden>
+          <span class="muted" id="vcStat">0 个生词</span>
+          <button class="tb-btn" id="btnExportVocab">导出 CSV</button>
+        </div>
+        <div id="vcList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 移动端选句学习操作条（朗读整句 / 收藏 / 复制双语） -->
+  <div class="sentbar" id="sentBar" hidden>
+    <button id="sbSpeak" aria-label="朗读本句">🔊 朗读本句</button>
+    <button id="sbMark" aria-label="收藏本句">☆ 收藏</button>
+    <button id="sbCopy" aria-label="复制双语">复制</button>
+    <button class="sb-x" id="sbClose" aria-label="关闭">×</button>
+  </div>
+
+  <!-- 底部：桌面是 sheet 标签，手机是操作条 -->
+  <footer class="sheetbar">
+    <div class="sheets" id="sheets"></div>
+    <div class="statusbar">
+      <span id="stPos">—</span>
+      <span class="sb-sep"></span>
+      <span id="stProg">—</span>
+      <span class="sb-sep"></span>
+      <span id="stCount">—</span>
+    </div>
+    <div class="mbar">
+      <button id="mbToc" aria-label="目录与换书"><span class="ic">☰</span><span>目录</span></button>
+      <button id="mbPrev" aria-label="上一章"><span class="ic">‹</span><span>上章</span></button>
+      <button id="mbMark" aria-label="收藏书签"><span class="ic" id="mbMarkIc">☆</span><span id="mbMarkTxt">书签</span></button>
+      <button id="mbNext" aria-label="下一章"><span class="ic">›</span><span>下章</span></button>
+      <button id="mbMore" aria-label="阅读设置与生词"><span class="ic">Aa</span><span>阅读</span></button>
+    </div>
+  </footer>
+</div>
+
+<!-- 移动端查词面板 -->
+<div class="wpanel" id="wpanel">
+  <div class="panel-top">
+    <div class="wpanel-grab" id="wpanelGrab"></div>
+    <button class="panel-close" id="wpanelClose" aria-label="关闭词典">×</button>
+  </div>
+  <div class="wpanel-body">
+    <div id="wpanelCard"></div>
+  </div>
+</div>
+
+<!-- 移动端「阅读设置」专业面板 -->
+<div class="mpanel" id="mpanel">
+  <div class="panel-top">
+    <div class="wpanel-grab" id="mpanelGrab"></div>
+    <button class="panel-close" id="mpanelClose" aria-label="关闭设置">×</button>
+  </div>
+  <div class="mpanel-body">
+    <div class="mp-row mp-col">
+      <span class="mp-k">阅读纸张</span>
+      <div class="mp-themes" id="mpThemes">
+        <button class="th-btn" data-mp="theme" data-theme="light"><span class="th-dot th-light"></span>纯白</button>
+        <button class="th-btn" data-mp="theme" data-theme="sepia"><span class="th-dot th-sepia"></span>护眼纸</button>
+        <button class="th-btn" data-mp="theme" data-theme="dark"><span class="th-dot th-dark"></span>夜间</button>
+        <button class="th-btn" data-mp="theme" data-theme="oled"><span class="th-dot th-oled"></span>纯黑</button>
+      </div>
+    </div>
+    <div class="mp-row">
+      <span class="mp-k">字号</span>
+      <button class="mp-btn" data-mp="fsDown" aria-label="减小字号">A−</button>
+      <span class="mp-v" id="mpFs">14</span>
+      <button class="mp-btn" data-mp="fsUp" aria-label="增大字号">A+</button>
+      <span class="mp-div"></span>
+      <button class="mp-btn mp-font" data-mp="font" data-font="serif">衬线</button>
+      <button class="mp-btn mp-font" data-mp="font" data-font="sans">无衬线</button>
+    </div>
+    <div class="mp-row">
+      <span class="mp-k">行距</span>
+      <button class="mp-btn" data-mp="lhDown" aria-label="减小行距">−</button>
+      <span class="mp-v" id="mpLh">1.7</span>
+      <button class="mp-btn" data-mp="lhUp" aria-label="增大行距">+</button>
+    </div>
+    <div class="mp-row mp-col">
+      <span class="mp-k">双语显示</span>
+      <div class="mp-seg" id="mpSeg">
+        <button data-mp="mode" data-mode="cols">双语对照</button>
+        <button data-mp="mode" data-mode="en">仅看英文</button>
+        <button data-mp="mode" data-mode="zh">仅看中文</button>
+      </div>
+    </div>
+    <div class="mp-row mp-col">
+      <span class="mp-k">精读学习</span>
+      <div class="mp-seg">
+        <button data-mp="blurZh" id="mpBlurZh">盲读遮译文</button>
+        <button data-mp="dblLookup" id="mpDblLookup">双击查词</button>
+      </div>
+    </div>
+    <div class="mp-row mp-col">
+      <span class="mp-k">学习记录</span>
+      <div class="mp-seg">
+        <button data-mp="vocab" id="mpVocabBtn">生词本</button>
+        <button data-mp="marks" id="mpMarksBtn">书签</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 老板键遮罩 -->
+<div id="boss" hidden>
+  <div class="bs-title" id="bossTitle" title="点击或按 Esc 返回阅读">
+    <span>2026年度综合成本核算表（V7 终版 最终修订）</span>
+    <span class="bs-win">—  □  ×</span>
+  </div>
+  <div class="bs-ribbon">
+    <span>文件</span><span>开始</span><span>插入</span><span>页面布局</span>
+    <span>公式</span><span>数据</span><span>审阅</span><span>视图</span><span>帮助</span>
+  </div>
+  <div class="bs-tool">
+    <span>fx</span><span class="bs-fx">=SUM(D4:D18)*1.06</span>
+  </div>
+  <div class="bs-sheet">
+    <table>
+      <thead>
+        <tr><th class="cn">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr>
+      </thead>
+      <tbody id="bossRows"></tbody>
+    </table>
+  </div>
+  <div class="bs-tabs">
+    <span class="on">成本核算</span><span>明细-华东</span><span>明细-华南</span><span>折旧</span><span>汇总</span><span>+</span>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
