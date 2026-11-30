@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>采购计算台</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1c2333; --sub:#6b7280; --line:#e5e7eb;
+    --accent:#2563eb; --good:#047857; --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1060px; margin:0 auto; padding:20px 16px 48px;}
+  h1{font-size:24px; margin:14px 2px 6px; letter-spacing:.5px;}
+  .desc{color:var(--sub); font-size:13.5px; line-height:1.6; margin:0 2px;}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; margin-top:16px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px; box-shadow:0 1px 2px rgba(16,24,40,.04);}
+  .card h2{font-size:16px; margin:0 0 4px;}
+  .card .hint{color:var(--sub); font-size:12.5px; line-height:1.6; margin:0 0 14px;}
+  .field{margin-bottom:11px;}
+  label{font-size:12px; color:var(--sub); display:block; margin-bottom:5px;}
+  input,select{width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:9px;
+    font-size:14px; background:#fff; color:var(--ink); outline:none;}
+  input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15);}
+  .out{border-top:1px dashed var(--line); margin-top:13px; padding-top:12px; font-size:14px; line-height:1.9;}
+  .out b{color:var(--good); font-size:16px;}
+  .seg{display:flex; gap:6px; margin-bottom:12px;}
+  .seg button{flex:1; padding:8px 4px; font-size:13px; border:1px solid var(--line); background:#fff;
+    border-radius:9px; cursor:pointer; color:var(--sub);}
+  .seg button.on{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  footer{color:var(--sub); font-size:12px; text-align:center; margin-top:26px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>采购计算台</h1>
+  <p class="desc">采购日常最常用的三笔账：含税与不含税换算、毛利率与加价率互算、按交期倒推最晚下单日。填数字即出结果，不用再开 Excel。</p>
+
+  <div class="cards">
+
+    <div class="card">
+      <h2>含税换算</h2>
+      <p class="hint">供应商报的是含税价，对账要不含税；或者反过来，给不含税价算开票价。</p>
+      <div class="seg" id="taxSeg">
+        <button data-mode="toNet" class="on">含税 → 不含税</button>
+        <button data-mode="toGross">不含税 → 含税</button>
+      </div>
+      <div class="field"><label id="taxInLabel">含税金额（元）</label><input id="taxAmt" type="number" value="11300" min="0" step="0.01"></div>
+      <div class="field"><label>税率</label>
+        <select id="taxRate">
+          <option value="0.13" selected>13%（货物）</option>
+          <option value="0.09">9%（运输 / 建筑）</option>
+          <option value="0.06">6%（服务）</option>
+          <option value="0.03">3%（小规模）</option>
+          <option value="0.01">1%（小规模优惠）</option>
+          <option value="0">0%</option>
+        </select></div>
+      <div class="out" id="taxOut"></div>
+    </div>
+
+    <div class="card">
+      <h2>毛利率 / 加价率</h2>
+      <p class="hint">填成本和售价，毛利率、加价率、利润一次算清。毛利率按售价算，加价率按成本算，别再混。</p>
+      <div class="field"><label>成本（元）</label><input id="mCost" type="number" value="80" min="0" step="0.01"></div>
+      <div class="field"><label>售价（元）</label><input id="mPrice" type="number" value="100" min="0" step="0.01"></div>
+      <div class="field"><label>目标毛利率（%）→ 反推售价</label><input id="mTarget" type="number" value="25" step="0.1"></div>
+      <div class="out" id="marginOut"></div>
+    </div>
+
+    <div class="card">
+      <h2>交期推算</h2>
+      <p class="hint">填需求到货日和供应商交期，倒推最晚下单日；工作日模式自动跳过周末（不含法定节假日）。</p>
+      <div class="field"><label>需求到货日</label><input id="dNeed" type="date"></div>
+      <div class="field"><label>交期（天）</label><input id="dLead" type="number" value="15" min="0" step="1"></div>
+      <div class="field"><label>计算口径</label>
+        <select id="dMode">
+          <option value="work" selected>工作日（跳周末）</option>
+          <option value="cal">自然日</option>
+        </select></div>
+      <div class="out" id="dateOut"></div>
+    </div>
+
+  </div>
+  <footer>数据只在本页计算，不上传服务器。</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  function fmt(n){ return isFinite(n) ? n.toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2}) : '—'; }
+  function pct(n){ return isFinite(n) ? (n*100).toFixed(2)+'%' : '—'; }
+
+  // ---- 含税换算 ----
+  var taxMode = 'toNet';
+  var taxSeg = document.getElementById('taxSeg');
+  taxSeg.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){
+      taxMode = b.dataset.mode;
+      taxSeg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===b); });
+      document.getElementById('taxInLabel').textContent = taxMode==='toNet' ? '含税金额（元）' : '不含税金额（元）';
+      taxCalc();
+    });
+  });
+  function taxCalc(){
+    var amt = parseFloat(document.getElementById('taxAmt').value);
+    var r = parseFloat(document.getElementById('taxRate').value);
+    var out = document.getElementById('taxOut');
+    if(!isFinite(amt)){ out.textContent = '填入金额后自动计算。'; return; }
+    var net, tax, gross;
+    if(taxMode==='toNet'){ gross = amt; net = amt/(1+r); tax = gross-net; }
+    else { net = amt; gross = amt*(1+r); tax = gross-net; }
+    out.innerHTML = '不含税：<b>' + fmt(net) + '</b> 元<br>税额：<b>' + fmt(tax) + '</b> 元<br>含税：<b>' + fmt(gross) + '</b> 元';
+  }
+  ['taxAmt','taxRate'].forEach(function(id){ document.getElementById(id).addEventListener('input', taxCalc); });
+  taxCalc();
+
+  // ---- 毛利率 ----
+  function marginCalc(){
+    var cost = parseFloat(document.getElementById('mCost').value);
+    var price = parseFloat(document.getElementById('mPrice').value);
+    var target = parseFloat(document.getElementById('mTarget').value);
+    var out = document.getElementById('marginOut');
+    var lines = [];
+    if(isFinite(cost) && isFinite(price) && price>0 && cost>=0){
+      lines.push('利润：<b>' + fmt(price-cost) + '</b> 元');
+      lines.push('毛利率：<b>' + pct((price-cost)/price) + '</b>（按售价）');
+      if(cost>0) lines.push('加价率：<b>' + pct((price-cost)/cost) + '</b>（按成本）');
+    }
+    if(isFinite(cost) && isFinite(target) && target<100){
+      lines.push('成本 ' + fmt(cost) + ' 元、毛利率 ' + target + '% → 售价应定 <b>' + fmt(cost/(1-target/100)) + '</b> 元');
+    }
+    out.innerHTML = lines.length ? lines.join('<br>') : '填入成本和售价后自动计算。';
+  }
+  ['mCost','mPrice','mTarget'].forEach(function(id){ document.getElementById(id).addEventListener('input', marginCalc); });
+  marginCalc();
+
+  // ---- 交期推算 ----
+  function fmtDate(d){
+    var wd = '日一二三四五六'[d.getDay()];
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'（周'+wd+'）';
+  }
+  function dateCalc(){
+    var v = document.getElementById('dNeed').value;
+    var lead = parseInt(document.getElementById('dLead').value, 10);
+    var mode = document.getElementById('dMode').value;
+    var out = document.getElementById('dateOut');
+    if(!v || !isFinite(lead)){ out.textContent = '填入到货日和交期后自动计算。'; return; }
+    var d = new Date(v+'T00:00:00');
+    var remain = lead;
+    if(mode==='cal'){ d.setDate(d.getDate()-lead); }
+    else {
+      while(remain>0){ d.setDate(d.getDate()-1); if(d.getDay()!==0 && d.getDay()!==6) remain--; }
+      while(d.getDay()===0 || d.getDay()===6){ d.setDate(d.getDate()-1); }
+    }
+    var today = new Date(); today.setHours(0,0,0,0);
+    var late = d < today;
+    out.innerHTML = '最晚下单日：<b>' + fmtDate(d) + '</b>' +
+      (late ? '<br><span style="color:#b91c1c">已晚于今天，按此交期已来不及，需催单或换现货供应商。</span>'
+            : '<br>距今还有 ' + Math.round((d-today)/86400000) + ' 天下单窗口。');
+  }
+  ['dNeed','dLead','dMode'].forEach(function(id){ document.getElementById(id).addEventListener('input', dateCalc); });
+  var t = new Date(); t.setDate(t.getDate()+20);
+  document.getElementById('dNeed').value = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  dateCalc();
+})();
+</script>
+</body>
+</html>
