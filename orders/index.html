@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>外贸订单跟进台账</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1c2333; --sub:#6b7280; --line:#e5e7eb;
+    --accent:#2563eb; --good:#047857; --good-bg:#ecfdf5; --bad:#b91c1c; --bad-bg:#fef2f2;
+    --warn:#b45309; --warn-bg:#fffbeb; --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1120px; margin:0 auto; padding:20px 16px 48px;}
+  h1{font-size:24px; margin:14px 2px 6px; letter-spacing:.5px;}
+  .desc{color:var(--sub); font-size:13.5px; line-height:1.6; margin:0 2px;}
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-top:16px;}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px;}
+  .stat .n{font-size:24px; font-weight:700;}
+  .stat .t{color:var(--sub); font-size:12.5px; margin-top:2px;}
+  .stat.red .n{color:var(--bad);} .stat.amber .n{color:var(--warn);} .stat.green .n{color:var(--good);}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-top:16px; box-shadow:0 1px 2px rgba(16,24,40,.04);}
+  .card h2{font-size:15px; margin:0 0 12px;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;}
+  label{font-size:12px; color:var(--sub); display:block; margin-bottom:5px;}
+  input,select{width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:9px;
+    font-size:14px; background:#fff; color:var(--ink); outline:none;}
+  input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15);}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th,td{padding:8px 7px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; vertical-align:middle;}
+  th{color:var(--sub); font-weight:600; font-size:12.5px;}
+  td select{padding:5px 6px; font-size:12.5px; width:auto;}
+  tr.overdue td{background:var(--bad-bg);}
+  tr.soon td{background:var(--warn-bg);}
+  .pill{display:inline-block; font-size:11px; padding:2px 8px; border-radius:99px; background:#eef2ff; color:#3730a3;}
+  .pill.red{background:var(--bad); color:#fff;} .pill.amber{background:var(--warn); color:#fff;}
+  .btn{appearance:none; border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:9px 16px; border-radius:10px; font-size:13.5px; cursor:pointer;}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  .btn.danger{color:var(--bad);}
+  .row-btns{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center;}
+  .del{border:none; background:none; color:var(--bad); font-size:16px; cursor:pointer; padding:2px 6px;}
+  .scroll{overflow-x:auto;}
+  .muted{color:var(--sub); font-size:12.5px; line-height:1.7;}
+  .filters{display:flex; gap:8px; flex-wrap:wrap;}
+  .filters select{width:auto;}
+  footer{color:var(--sub); font-size:12px; text-align:center; margin-top:26px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>外贸订单跟进台账</h1>
+  <p class="desc">多订单并行跟进用：每票订单的节点、船期、收款状态一表看清。ETA 临近自动黄标、已过 ETA 未到港自动红标，待收款单独统计，不再靠脑子记。</p>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="stTotal">0</div><div class="t">在跟订单</div></div>
+    <div class="stat red"><div class="n" id="stOverdue">0</div><div class="t">已过 ETA 未到港</div></div>
+    <div class="stat amber"><div class="n" id="stSoon">0</div><div class="t">7 天内到港</div></div>
+    <div class="stat green"><div class="n" id="stUnpaid">0</div><div class="t">待收款订单</div></div>
+  </div>
+
+  <div class="card">
+    <h2>新增订单</h2>
+    <div class="grid">
+      <div><label>订单号</label><input id="fNo" placeholder="如 PO-2026-118"></div>
+      <div><label>客户</label><input id="fCustomer" placeholder="客户名称"></div>
+      <div><label>国家 / 市场</label><input id="fCountry" placeholder="如 越南"></div>
+      <div><label>产品</label><input id="fProduct" placeholder="产品名称"></div>
+      <div><label>金额</label><input id="fAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div><label>币种</label><select id="fCurrency"><option>USD</option><option>EUR</option><option>CNY</option><option>RUB</option></select></div>
+      <div><label>下单日</label><input id="fOrderDate" type="date"></div>
+      <div><label>ETD（开船日）</label><input id="fEtd" type="date"></div>
+      <div><label>ETA（到港日）</label><input id="fEta" type="date"></div>
+    </div>
+    <div class="row-btns"><button class="btn primary" id="addBtn">＋ 添加到台账</button></div>
+  </div>
+
+  <div class="card">
+    <h2>订单列表</h2>
+    <div class="filters" style="margin-bottom:10px;">
+      <select id="fltStage"><option value="">全部节点</option></select>
+      <select id="fltPay"><option value="">全部收款状态</option><option>未付</option><option>已付定金</option><option>已付尾款</option><option>已结清</option></select>
+      <select id="fltAlert"><option value="">全部时效</option><option value="overdue">只看已逾期</option><option value="soon">只看 7 天内到港</option></select>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>订单号</th><th>客户</th><th>国家</th><th>产品</th><th>金额</th>
+          <th>当前节点</th><th>ETD</th><th>ETA</th><th>到港倒计时</th><th>收款</th><th>备注</th><th></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="row-btns">
+      <button class="btn" id="exportCsv">导出 CSV</button>
+      <button class="btn" id="loadDemo">载入示例数据</button>
+      <button class="btn danger" id="clearAll">清空台账</button>
+    </div>
+    <p class="muted">节点顺序：已下单 → 备货中 → 已出货 → 运输中 → 已到港 → 已清关 → 已交付。改节点和收款状态直接在表里选，自动保存到本机浏览器；换电脑不带走，重要台账请定期导出 CSV 备份。</p>
+  </div>
+
+  <footer>数据只保存在本机浏览器，不上传服务器。</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var STAGES = ['已下单','备货中','已出货','运输中','已到港','已清关','已交付'];
+  var KEY = 'ft_order_ledger_v1';
+  var orders = [];
+  try { orders = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ orders = []; }
+
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(orders)); } catch(e){} }
+  function today(){ var d=new Date(); d.setHours(0,0,0,0); return d; }
+  function daysTo(eta){
+    if(!eta) return null;
+    var d = new Date(eta+'T00:00:00');
+    return Math.round((d - today())/86400000);
+  }
+  function alertLevel(o){
+    var n = daysTo(o.eta);
+    if(n===null) return '';
+    var arrived = STAGES.indexOf(o.stage) >= STAGES.indexOf('已到港');
+    if(arrived) return '';
+    if(n < 0) return 'overdue';
+    if(n <= 7) return 'soon';
+    return '';
+  }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+  function fmtAmt(o){
+    if(!isFinite(o.amount) || o.amount==='') return '—';
+    return Number(o.amount).toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2}) + ' ' + o.currency;
+  }
+
+  var fltStage = document.getElementById('fltStage');
+  STAGES.forEach(function(s){ var op=document.createElement('option'); op.textContent=s; fltStage.appendChild(op); });
+
+  function render(){
+    var tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+    var fs = fltStage.value, fp = document.getElementById('fltPay').value, fa = document.getElementById('fltAlert').value;
+    var shown = 0;
+    orders.forEach(function(o, idx){
+      var lv = alertLevel(o);
+      if(fs && o.stage!==fs) return;
+      if(fp && o.pay!==fp) return;
+      if(fa && lv!==fa) return;
+      shown++;
+      var tr = document.createElement('tr');
+      if(lv) tr.className = lv;
+      var n = daysTo(o.eta);
+      var cd = n===null ? '—' : (n<0 ? '<span class="pill red">逾期 '+(-n)+' 天</span>'
+              : n===0 ? '<span class="pill amber">今天到港</span>'
+              : n<=7 ? '<span class="pill amber">还有 '+n+' 天</span>' : '还有 '+n+' 天');
+      tr.innerHTML =
+        '<td>'+esc(o.no)+'</td><td>'+esc(o.customer)+'</td><td>'+esc(o.country)+'</td><td>'+esc(o.product)+'</td>'+
+        '<td>'+fmtAmt(o)+'</td>'+
+        '<td><select data-k="stage" data-i="'+idx+'">'+ STAGES.map(function(s){ return '<option'+(s===o.stage?' selected':'')+'>'+s+'</option>'; }).join('') +'</select></td>'+
+        '<td>'+(o.etd||'—')+'</td><td>'+(o.eta||'—')+'</td><td>'+cd+'</td>'+
+        '<td><select data-k="pay" data-i="'+idx+'">'+ ['未付','已付定金','已付尾款','已结清'].map(function(s){ return '<option'+(s===o.pay?' selected':'')+'>'+s+'</option>'; }).join('') +'</select></td>'+
+        '<td><input data-k="note" data-i="'+idx+'" value="'+esc(o.note||'')+'" placeholder="备注" style="padding:5px 6px; font-size:12.5px; min-width:90px;"></td>'+
+        '<td><button class="del" data-del="'+idx+'" title="删除">×</button></td>';
+      tbody.appendChild(tr);
+    });
+    if(!shown){
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="12" style="color:var(--sub)">没有符合条件的订单。</td>';
+      tbody.appendChild(tr);
+    }
+    tbody.querySelectorAll('select[data-k], input[data-k]').forEach(function(el){
+      el.addEventListener('change', function(){
+        orders[Number(el.dataset.i)][el.dataset.k] = el.value; save(); render();
+      });
+    });
+    tbody.querySelectorAll('button[data-del]').forEach(function(b){
+      b.addEventListener('click', function(){ orders.splice(Number(b.dataset.del),1); save(); render(); });
+    });
+    document.getElementById('stTotal').textContent = orders.filter(function(o){ return o.stage!=='已交付'; }).length;
+    document.getElementById('stOverdue').textContent = orders.filter(function(o){ return alertLevel(o)==='overdue'; }).length;
+    document.getElementById('stSoon').textContent = orders.filter(function(o){ return alertLevel(o)==='soon'; }).length;
+    document.getElementById('stUnpaid').textContent = orders.filter(function(o){ return o.pay!=='已结清' && o.stage!=='已交付'; }).length;
+  }
+
+  ['fltStage','fltPay','fltAlert'].forEach(function(id){ document.getElementById(id).addEventListener('change', render); });
+
+  document.getElementById('addBtn').addEventListener('click', function(){
+    var no = document.getElementById('fNo').value.trim();
+    if(!no){ alert('先填订单号'); return; }
+    orders.push({
+      no:no, customer:document.getElementById('fCustomer').value.trim(),
+      country:document.getElementById('fCountry').value.trim(),
+      product:document.getElementById('fProduct').value.trim(),
+      amount:document.getElementById('fAmount').value,
+      currency:document.getElementById('fCurrency').value,
+      orderDate:document.getElementById('fOrderDate').value,
+      etd:document.getElementById('fEtd').value, eta:document.getElementById('fEta').value,
+      stage:'已下单', pay:'未付', note:''
+    });
+    save(); render();
+    ['fNo','fCustomer','fCountry','fProduct','fAmount'].forEach(function(id){ document.getElementById(id).value=''; });
+  });
+
+  function demoData(){
+    var t = new Date();
+    function off(days){ var d=new Date(t); d.setDate(d.getDate()+days);
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    return [
+      {no:'PO-2026-104', customer:'Volga Trade LLC', country:'俄罗斯', product:'工业阀门 DN80', amount:28400, currency:'USD', orderDate:off(-32), etd:off(-12), eta:off(-3), stage:'运输中', pay:'已付定金', note:'客户催到港时间'},
+      {no:'PO-2026-111', customer:'Mekong Foods Co.', country:'越南', product:'食品级不锈钢罐', amount:15750, currency:'USD', orderDate:off(-18), etd:off(-2), eta:off(5), stage:'运输中', pay:'已付定金', note:''},
+      {no:'PO-2026-117', customer:'Savanna Agro Ltd', country:'肯尼亚', product:'灌溉管件', amount:9200, currency:'USD', orderDate:off(-9), etd:off(4), eta:off(26), stage:'备货中', pay:'已付定金', note:'等产线排期'},
+      {no:'PO-2026-121', customer:'Cape Industrial', country:'南非', product:'法兰及紧固件', amount:19800, currency:'USD', orderDate:off(-4), etd:'', eta:'', stage:'已下单', pay:'未付', note:'等定金到账后备货'},
+      {no:'PO-2026-098', customer:'Volga Trade LLC', country:'俄罗斯', product:'泵配件', amount:12600, currency:'USD', orderDate:off(-45), etd:off(-25), eta:off(-9), stage:'已清关', pay:'已付尾款', note:'尾款已收，安排派送'}
+    ];
+  }
+  document.getElementById('loadDemo').addEventListener('click', function(){ orders = demoData(); save(); render(); });
+  document.getElementById('clearAll').addEventListener('click', function(){
+    if(confirm('确定清空全部订单？')){ orders = []; save(); render(); }
+  });
+  document.getElementById('exportCsv').addEventListener('click', function(){
+    var head = '订单号,客户,国家,产品,金额,币种,下单日,ETD,ETA,节点,收款,备注\n';
+    var body = orders.map(function(o){
+      return [o.no,o.customer,o.country,o.product,o.amount,o.currency,o.orderDate||'',o.etd||'',o.eta||'',o.stage,o.pay,(o.note||'').replace(/,/g,'，')].join(',');
+    }).join('\n');
+    var blob = new Blob(['\ufeff'+head+body], {type:'text/csv;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = '订单台账.csv'; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  if(!orders.length){ orders = demoData(); save(); }
+  render();
+})();
+</script>
+</body>
+</html>
