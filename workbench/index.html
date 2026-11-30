@@ -5,210 +5,280 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>外贸工作台</title>
 <style>
+  /* 设计纪律：一色一义、8pt 网格、同心圆角、字阶收敛、状态完备 */
   :root{
-    --bg:#f2f4f7; --card:#ffffff; --ink:#1c2333; --sub:#6b7280; --line:#e5e7eb;
-    --accent:#2563eb; --accent-bg:#eff6ff; --good:#047857; --good-bg:#ecfdf5;
-    --bad:#b91c1c; --bad-bg:#fef2f2; --warn:#b45309; --warn-bg:#fffbeb; --radius:14px;
+    --bg:#eef0f3; --surface:#ffffff; --ink:#17202e; --ink2:#47536b; --sub:#7c8698; --line:#e3e7ee;
+    --brand:#2563eb; --brand-deep:#1d4ed8; --brand-soft:#eaf1fe;
+    --red:#dc2626; --red-deep:#b91c1c; --red-soft:#fdecec;
+    --amber:#d97706; --amber-deep:#b45309; --amber-soft:#fdf3e0;
+    --green:#059669; --green-deep:#047857; --green-soft:#e6f6f0;
+    --side:#131a29; --side-ink:#c3cadb; --side-dim:#7e8aa5;
+    --r-lg:16px; --r-md:12px; --r-sm:8px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   body{margin:0; background:var(--bg); color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
-  .topbar{background:#101828; color:#fff; padding:16px 20px; position:sticky; top:0; z-index:20;}
-  .topbar .row{max-width:1180px; margin:0 auto; display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
-  .logo{font-size:19px; font-weight:700; letter-spacing:1px;}
-  .today{color:#98a2b3; font-size:13px;}
-  .tabs{margin-left:auto; display:flex; gap:6px;}
-  .tabs button{border:1px solid #344054; background:transparent; color:#d0d5dd; padding:8px 16px;
-    border-radius:99px; font-size:13.5px; cursor:pointer;}
-  .tabs button.on{background:#fff; color:#101828; font-weight:600; border-color:#fff;}
-  .wrap{max-width:1180px; margin:0 auto; padding:18px 16px 48px;}
-  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;}
-  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:15px 17px;}
-  .stat .n{font-size:25px; font-weight:700;}
-  .stat .t{color:var(--sub); font-size:12.5px; margin-top:2px;}
-  .stat.red .n{color:var(--bad);} .stat.amber .n{color:var(--warn);} .stat.green .n{color:var(--good);} .stat.blue .n{color:var(--accent);}
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:1.55;}
+  .layout{display:flex; min-height:100vh;}
+
+  /* ===== 侧边栏（学 Linear / Focalboard 的工作台骨架）===== */
+  .side{width:216px; flex:0 0 216px; background:var(--side); color:var(--side-ink);
+    padding:20px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; gap:4px;}
+  .brand{padding:2px 10px 16px;}
+  .brand .logo{color:#fff; font-size:17px; font-weight:700; letter-spacing:2px;}
+  .brand .date{color:var(--side-dim); font-size:12px; margin-top:3px;}
+  .nav{display:flex; flex-direction:column; gap:4px;}
+  .nav button{display:flex; align-items:center; gap:10px; width:100%; min-height:44px;
+    padding:10px; border:none; border-radius:var(--r-md); background:transparent; color:var(--side-ink);
+    font-size:14px; cursor:pointer; text-align:left; transition:background .12s;}
+  .nav button .ic{width:22px; text-align:center; font-size:15px;}
+  .nav button .cnt{margin-left:auto; background:#26314a; color:#aeb9d4; font-size:11.5px;
+    padding:1px 8px; border-radius:99px; font-variant-numeric:tabular-nums;}
+  .nav button .cnt.hot{background:var(--red); color:#fff;}
+  .nav button:hover{background:#1c2740;}
+  .nav button.on{background:#fff; color:var(--side); font-weight:600;}
+  .nav button.on .cnt{background:var(--brand-soft); color:var(--brand-deep);}
+  .nav button:active{transform:scale(.98);}
+  .side .foot{margin-top:auto; padding:10px; color:var(--side-dim); font-size:11.5px; line-height:1.7;
+    border-top:1px solid #232f49;}
+
+  /* ===== 主区域 ===== */
+  .main{flex:1; min-width:0; padding:24px 24px 48px;}
+  .pagehead{display:flex; align-items:baseline; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
+  .pagehead h1{font-size:20px; margin:0; font-weight:700;}
+  .pagehead .hint{color:var(--sub); font-size:13px;}
+  .view{display:none;} .view.on{display:block;}
+
+  /* ===== 数据卡（学飞书仪表盘：标签在上、数字为主、颜色只表状态）===== */
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px;}
+  .stat{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px;}
+  .stat .t{color:var(--sub); font-size:12.5px; display:flex; align-items:center; gap:6px;}
+  .stat .dot{width:8px; height:8px; border-radius:99px; background:#c3cadb;}
+  .stat .n{font-size:28px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; line-height:1.2;}
+  .stat.red .n{color:var(--red);} .stat.red .dot{background:var(--red);}
+  .stat.amber .n{color:var(--amber);} .stat.amber .dot{background:var(--amber);}
+  .stat.green .n{color:var(--green);} .stat.green .dot{background:var(--green);}
+  .stat.blue .dot{background:var(--brand);}
+
   .cols{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;}
-  @media (max-width:820px){ .cols{grid-template-columns:1fr;} }
-  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
-    padding:16px; box-shadow:0 1px 2px rgba(16,24,40,.04);}
-  .card h2{font-size:15px; margin:0 0 12px; display:flex; align-items:center; gap:8px;}
-  .card h2 .more{margin-left:auto; font-size:12px; color:var(--accent); cursor:pointer; font-weight:400;}
-  .item{display:flex; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:13.5px; align-items:baseline;}
+  @media (max-width:900px){ .cols{grid-template-columns:1fr;} }
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 20px;}
+  .card h2{font-size:14px; margin:0 0 8px; font-weight:600; display:flex; align-items:center;}
+  .card h2 .more{margin-left:auto; font-size:12.5px; color:var(--brand); cursor:pointer; font-weight:400;}
+  .item{display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px; align-items:center;}
   .item:last-child{border-bottom:none;}
   .item .grow{flex:1; min-width:0;}
-  .item .sub2{color:var(--sub); font-size:12px; margin-top:2px;}
-  .pill{display:inline-block; font-size:11px; padding:2px 8px; border-radius:99px; background:#eef2ff; color:#3730a3; white-space:nowrap;}
-  .pill.red{background:var(--bad); color:#fff;} .pill.amber{background:var(--warn); color:#fff;} .pill.green{background:var(--good); color:#fff;}
+  .item .sub2{color:var(--sub); font-size:12px; margin-top:1px;}
+
+  /* 徽标：一色一义，红=逾期、橙=临近、绿=已达/齐全、灰=中性 */
+  .pill{display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:99px; white-space:nowrap;
+    background:#eef1f6; color:var(--ink2); font-variant-numeric:tabular-nums;}
+  .pill.red{background:var(--red-soft); color:var(--red-deep); font-weight:600;}
+  .pill.amber{background:var(--amber-soft); color:var(--amber-deep); font-weight:600;}
+  .pill.green{background:var(--green-soft); color:var(--green-deep); font-weight:600;}
+
   label{font-size:12px; color:var(--sub); display:block; margin-bottom:5px;}
-  input,select{padding:9px 10px; border:1px solid var(--line); border-radius:9px; font-size:14px;
-    background:#fff; color:var(--ink); outline:none; width:100%;}
-  input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15);}
+  input,select{padding:9px 10px; border:1px solid var(--line); border-radius:var(--r-sm); font-size:14px;
+    background:#fff; color:var(--ink); outline:none; width:100%; min-height:40px;}
+  input:focus,select:focus{border-color:var(--brand); box-shadow:0 0 0 3px rgba(37,99,235,.16);}
+  /* 主按钮：硬底边 + 按压下沉（借多邻国的手感纪律，收敛成商务版） */
   .btn{appearance:none; border:1px solid var(--line); background:#fff; color:var(--ink);
-    padding:9px 16px; border-radius:10px; font-size:13.5px; cursor:pointer; white-space:nowrap;}
-  .btn:active{transform:scale(.97);}
-  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
-  .btn.danger{color:var(--bad);}
-  .fxrow{display:grid; grid-template-columns:1fr 92px; gap:8px; margin-bottom:8px;}
-  .fxout{font-size:15px; line-height:1.8;} .fxout b{color:var(--good); font-size:17px;}
-  .clocks{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px;}
-  .clock{background:var(--bg); border-radius:11px; padding:10px 12px;}
-  .clock .city{font-size:12.5px; color:var(--sub);}
-  .clock .time{font-size:19px; font-weight:700; margin-top:2px;}
-  .clock .off{font-size:11.5px; color:var(--sub);}
-  /* kanban */
-  .board{display:flex; gap:12px; overflow-x:auto; padding-bottom:10px; align-items:flex-start;}
-  .col{flex:0 0 218px; background:#eaecf0; border-radius:12px; padding:10px; min-height:120px;}
-  .col.drag{outline:2px dashed var(--accent); outline-offset:-4px;}
-  .col h3{font-size:13px; margin:2px 4px 10px; color:#344054; display:flex;}
-  .col h3 .cnt{margin-left:auto; background:#fff; border-radius:99px; padding:0 8px; font-size:12px;}
-  .ocard{background:#fff; border:1px solid var(--line); border-radius:11px; padding:10px 11px; margin-bottom:9px;
-    font-size:12.5px; line-height:1.55; cursor:grab; box-shadow:0 1px 2px rgba(16,24,40,.05);}
+    padding:9px 16px; border-radius:var(--r-md); font-size:13.5px; cursor:pointer; white-space:nowrap; min-height:40px;}
+  .btn:hover{border-color:#c9d2e3;}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600;
+    box-shadow:0 3px 0 var(--brand-deep);}
+  .btn.primary:active{transform:translateY(3px); box-shadow:0 0 0 var(--brand-deep);}
+  .btn.danger{color:var(--red-deep);}
+  .btn:disabled{opacity:.45; cursor:default; transform:none;}
+  .del{border:none; background:none; color:var(--red); font-size:16px; cursor:pointer; padding:4px 8px; min-height:32px;}
+
+  /* ===== 看板（学 Focalboard：列有底色分区、卡片白底浮起、列头计数）===== */
+  .board{display:flex; gap:12px; overflow-x:auto; padding-bottom:12px; align-items:flex-start;}
+  .col{flex:0 0 224px; background:#e6eaf1; border-radius:var(--r-lg); padding:12px; min-height:140px;}
+  .col.drag{outline:2px dashed var(--brand); outline-offset:-5px;}
+  .col h3{font-size:13px; margin:2px 4px 12px; color:var(--ink2); display:flex; align-items:center; gap:7px; font-weight:600;}
+  .col h3 .sdot{width:8px; height:8px; border-radius:99px;}
+  .col h3 .cnt{margin-left:auto; background:#fff; color:var(--ink2); border-radius:99px; padding:0 8px;
+    font-size:12px; font-variant-numeric:tabular-nums;}
+  .ocard{background:#fff; border-radius:var(--r-md); padding:12px; margin-bottom:10px; font-size:12.5px;
+    line-height:1.6; cursor:grab; box-shadow:0 1px 2px rgba(23,32,46,.08), 0 0 0 1px var(--line);}
+  .ocard:active{cursor:grabbing;}
   .ocard .no{font-weight:700; font-size:13px;}
-  .ocard .mv{display:flex; gap:6px; margin-top:7px;}
-  .ocard .mv button{flex:1; border:1px solid var(--line); background:#fff; border-radius:7px; padding:4px 0;
-    font-size:12px; cursor:pointer; color:var(--accent);}
-  .ocard .mv button:disabled{color:#c4c9d1; cursor:default;}
-  /* tasks */
-  .taskform{display:grid; grid-template-columns:1fr 150px auto; gap:8px;}
+  .ocard .amt{font-variant-numeric:tabular-nums; color:var(--ink2);}
+  .ocard .mv{display:flex; gap:6px; margin-top:9px;}
+  .ocard .mv button{flex:1; border:1px solid var(--line); background:#fff; border-radius:var(--r-sm);
+    padding:6px 0; font-size:12px; cursor:pointer; color:var(--brand); min-height:32px;}
+  .ocard .mv button:hover{background:var(--brand-soft);}
+  .ocard .mv button:disabled{color:#c3cadb; cursor:default; background:#fff;}
+
+  /* ===== 任务 ===== */
+  .taskform{display:grid; grid-template-columns:1fr 160px auto; gap:8px;}
   @media (max-width:640px){ .taskform{grid-template-columns:1fr;} }
-  .task{display:flex; gap:10px; align-items:baseline; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px;}
+  .task{display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px;}
   .task:last-child{border-bottom:none;}
-  .task input[type=checkbox]{width:17px; height:17px; accent-color:var(--accent);}
+  .task input[type=checkbox]{width:18px; height:18px; min-height:0; accent-color:var(--brand); flex:0 0 auto;}
   .task.done .tt{color:var(--sub); text-decoration:line-through;}
-  .del{border:none; background:none; color:var(--bad); font-size:16px; cursor:pointer; padding:2px 6px;}
-  .group-t{font-size:12.5px; color:var(--sub); margin:14px 0 2px; font-weight:600;}
-  .muted{color:var(--sub); font-size:12.5px; line-height:1.7;}
-  .view{display:none;} .view.on{display:block;}
-  footer{color:var(--sub); font-size:12px; text-align:center; margin-top:28px;}
-  .docs td,.docs th{white-space:nowrap;}
+  .group-t{font-size:12.5px; color:var(--sub); margin:16px 0 2px; font-weight:600;}
+
+  /* ===== 时钟与汇率 ===== */
+  .clocks{display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:10px;}
+  .clock{background:var(--bg); border-radius:var(--r-md); padding:12px;}
+  .clock .city{font-size:12px; color:var(--sub);}
+  .clock .time{font-size:20px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums;}
+  .clock .off{font-size:11.5px; margin-top:1px;}
+  .clock .off.work{color:var(--green-deep);} .clock .off.night{color:var(--sub);}
+  .fxrow{display:grid; grid-template-columns:1fr 96px; gap:8px; margin-bottom:8px;}
+  .fxout{font-size:14px; line-height:1.8;} .fxout b{color:var(--green-deep); font-size:17px; font-variant-numeric:tabular-nums;}
+
   table{width:100%; border-collapse:collapse; font-size:13px;}
-  th,td{padding:8px 7px; border-bottom:1px solid var(--line); text-align:left;}
+  th,td{padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap;}
   th{color:var(--sub); font-weight:600; font-size:12.5px;}
+  tbody tr:hover td{background:#f7f9fc;}
   .scroll{overflow-x:auto;}
-  .chk{width:16px; height:16px; accent-color:var(--good);}
+  .chk{width:17px; height:17px; min-height:0; accent-color:var(--green);}
+  .muted{color:var(--sub); font-size:12.5px; line-height:1.7;}
+  .formgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px;}
+  footer{color:var(--sub); font-size:12px; margin-top:28px;}
+
+  /* 小屏：侧边栏收成顶栏 */
+  @media (max-width:760px){
+    .layout{flex-direction:column;}
+    .side{width:100%; flex:none; height:auto; position:static; padding:14px 12px;}
+    .brand{padding-bottom:8px;} .side .foot{display:none;}
+    .nav{flex-direction:row; overflow-x:auto;}
+    .nav button{white-space:nowrap;} .nav button .cnt{display:none;}
+    .main{padding:16px 12px 40px;}
+  }
 </style>
 </head>
 <body>
-<div class="topbar">
-  <div class="row">
-    <div class="logo">外贸工作台</div>
-    <div class="today" id="todayLine"></div>
-    <div class="tabs">
-      <button data-view="home" class="on">总览</button>
-      <button data-view="board">订单看板</button>
-      <button data-view="tasks">任务</button>
-      <button data-view="docs">单证</button>
+<div class="layout">
+
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">外贸工作台</div>
+      <div class="date" id="todayLine"></div>
     </div>
-  </div>
-</div>
+    <nav class="nav">
+      <button data-view="home" class="on"><span class="ic">▦</span>总览<span class="cnt" id="navHomeCnt"></span></button>
+      <button data-view="board"><span class="ic">▤</span>订单看板<span class="cnt" id="navBoardCnt"></span></button>
+      <button data-view="tasks"><span class="ic">✓</span>任务<span class="cnt" id="navTaskCnt"></span></button>
+      <button data-view="docs"><span class="ic">▧</span>单证<span class="cnt" id="navDocCnt"></span></button>
+    </nav>
+    <div class="foot">数据保存在本机浏览器<br>不上传服务器</div>
+  </aside>
 
-<div class="wrap">
+  <main class="main">
 
-  <!-- ===== 总览 ===== -->
-  <section class="view on" id="view-home">
-    <div class="stats">
-      <div class="stat blue"><div class="n" id="stTotal">0</div><div class="t">在跟订单</div></div>
-      <div class="stat red"><div class="n" id="stOverdue">0</div><div class="t">已过 ETA 未到港</div></div>
-      <div class="stat amber"><div class="n" id="stSoon">0</div><div class="t">7 天内到港</div></div>
-      <div class="stat green"><div class="n" id="stUnpaid">0</div><div class="t">待收款订单</div></div>
-      <div class="stat"><div class="n" id="stTask">0</div><div class="t">今日待办</div></div>
-    </div>
-
-    <div class="cols">
-      <div class="card">
-        <h2>今天要处理 <span class="more" data-goto="tasks">全部任务 →</span></h2>
-        <div id="homeTasks"></div>
+    <!-- ===== 总览 ===== -->
+    <section class="view on" id="view-home">
+      <div class="pagehead"><h1>总览</h1><span class="hint">今天先看这三件：逾期的船、到期的事、没收的钱</span></div>
+      <div class="stats">
+        <div class="stat blue"><div class="t"><span class="dot"></span>在跟订单</div><div class="n" id="stTotal">0</div></div>
+        <div class="stat red"><div class="t"><span class="dot"></span>已过 ETA 未到港</div><div class="n" id="stOverdue">0</div></div>
+        <div class="stat amber"><div class="t"><span class="dot"></span>7 天内到港</div><div class="n" id="stSoon">0</div></div>
+        <div class="stat green"><div class="t"><span class="dot"></span>待收款订单</div><div class="n" id="stUnpaid">0</div></div>
+        <div class="stat"><div class="t"><span class="dot"></span>今日待办</div><div class="n" id="stTask">0</div></div>
       </div>
-      <div class="card">
-        <h2>临近到港 <span class="more" data-goto="board">订单看板 →</span></h2>
-        <div id="homeShips"></div>
-      </div>
-    </div>
 
-    <div class="cols">
-      <div class="card">
-        <h2>客户时区</h2>
-        <div class="clocks" id="clocks"></div>
-        <p class="muted" style="margin:10px 0 0;">判断客户现在是上班还是半夜，回邮件、约电话前先看一眼。</p>
-      </div>
-      <div class="card">
-        <h2>汇率换算（参考）</h2>
-        <div class="fxrow">
-          <input id="fxAmt" type="number" value="28400" min="0" step="0.01">
-          <select id="fxCur"><option>USD</option><option>EUR</option><option>RUB</option><option>CNY</option></select>
+      <div class="cols">
+        <div class="card">
+          <h2>今天要处理 <span class="more" data-goto="tasks">全部任务 →</span></h2>
+          <div id="homeTasks"></div>
         </div>
-        <div class="fxout" id="fxOut"></div>
-        <p class="muted" style="margin:8px 0 0;">汇率在下方按当天牌价手填，本页不联网取价：</p>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px;">
-          <div><label>USD → CNY</label><input id="rateUSD" type="number" step="0.0001" value="7.18"></div>
-          <div><label>EUR → CNY</label><input id="rateEUR" type="number" step="0.0001" value="7.82"></div>
-          <div><label>RUB → CNY</label><input id="rateRUB" type="number" step="0.0001" value="0.079"></div>
+        <div class="card">
+          <h2>临近到港 <span class="more" data-goto="board">订单看板 →</span></h2>
+          <div id="homeShips"></div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- ===== 订单看板 ===== -->
-  <section class="view" id="view-board">
-    <div class="card" style="margin-bottom:14px;">
-      <h2>新增订单</h2>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:9px;">
-        <div><label>订单号</label><input id="fNo" placeholder="PO-2026-118"></div>
-        <div><label>客户</label><input id="fCustomer" placeholder="客户名称"></div>
-        <div><label>国家</label><input id="fCountry" placeholder="越南"></div>
-        <div><label>产品</label><input id="fProduct" placeholder="产品名称"></div>
-        <div><label>金额</label><input id="fAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
-        <div><label>币种</label><select id="fCurrency"><option>USD</option><option>EUR</option><option>CNY</option><option>RUB</option></select></div>
-        <div><label>ETA 到港日</label><input id="fEta" type="date"></div>
-        <div style="display:flex; align-items:flex-end;"><button class="btn primary" id="addOrder" style="width:100%;">＋ 添加</button></div>
+      <div class="cols">
+        <div class="card">
+          <h2>客户时区</h2>
+          <div class="clocks" id="clocks"></div>
+          <p class="muted" style="margin:10px 0 0;">回邮件、约电话前先看一眼对方是工作时间还是半夜。</p>
+        </div>
+        <div class="card">
+          <h2>汇率换算（参考）</h2>
+          <div class="fxrow">
+            <input id="fxAmt" type="number" value="28400" min="0" step="0.01">
+            <select id="fxCur"><option>USD</option><option>EUR</option><option>RUB</option><option>CNY</option></select>
+          </div>
+          <div class="fxout" id="fxOut"></div>
+          <p class="muted" style="margin:8px 0 4px;">汇率按当天牌价手填，本页不联网取价：</p>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+            <div><label>USD → CNY</label><input id="rateUSD" type="number" step="0.0001" value="7.18"></div>
+            <div><label>EUR → CNY</label><input id="rateEUR" type="number" step="0.0001" value="7.82"></div>
+            <div><label>RUB → CNY</label><input id="rateRUB" type="number" step="0.0001" value="0.079"></div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="board" id="board"></div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn" id="loadDemo">载入示例数据</button>
-      <button class="btn" id="exportJson">导出备份（JSON）</button>
-      <button class="btn danger" id="clearOrders">清空订单</button>
-    </div>
-    <p class="muted">卡片可拖到下一列改节点，也可用卡片上的左右箭头。红色是已过 ETA 未到港，黄色是 7 天内到港。</p>
-  </section>
+    </section>
 
-  <!-- ===== 任务 ===== -->
-  <section class="view" id="view-tasks">
-    <div class="card">
-      <h2>添加任务</h2>
-      <div class="taskform">
-        <input id="tText" placeholder="如：催 Volga 的尾款 / 给 Mekong 发提单草稿">
-        <input id="tDue" type="date">
-        <button class="btn primary" id="addTask">＋ 添加</button>
+    <!-- ===== 订单看板 ===== -->
+    <section class="view" id="view-board">
+      <div class="pagehead"><h1>订单看板</h1><span class="hint">卡片可拖到下一列，或用卡片上的箭头推进节点</span></div>
+      <div class="card" style="margin-bottom:16px;">
+        <h2>新增订单</h2>
+        <div class="formgrid">
+          <div><label>订单号</label><input id="fNo" placeholder="PO-2026-118"></div>
+          <div><label>客户</label><input id="fCustomer" placeholder="客户名称"></div>
+          <div><label>国家</label><input id="fCountry" placeholder="越南"></div>
+          <div><label>产品</label><input id="fProduct" placeholder="产品名称"></div>
+          <div><label>金额</label><input id="fAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div><label>币种</label><select id="fCurrency"><option>USD</option><option>EUR</option><option>CNY</option><option>RUB</option></select></div>
+          <div><label>ETA 到港日</label><input id="fEta" type="date"></div>
+          <div style="display:flex; align-items:flex-end;"><button class="btn primary" id="addOrder" style="width:100%;">＋ 添加</button></div>
+        </div>
       </div>
-    </div>
-    <div class="card">
-      <h2>任务清单</h2>
-      <div id="taskList"></div>
-    </div>
-  </section>
-
-  <!-- ===== 单证 ===== -->
-  <section class="view" id="view-docs">
-    <div class="card">
-      <h2>单证进度</h2>
-      <p class="muted" style="margin-top:0;">每票订单五件单证：商业发票、装箱单、提单、原产地证、报关单。齐了才能顺利清关收款，缺哪件一眼看到。</p>
-      <div class="scroll">
-        <table class="docs">
-          <thead><tr><th>订单号</th><th>客户</th><th>商业发票</th><th>装箱单</th><th>提单</th><th>原产地证</th><th>报关单</th><th>进度</th></tr></thead>
-          <tbody id="docBody"></tbody>
-        </table>
+      <div class="board" id="board"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+        <button class="btn" id="loadDemo">载入示例数据</button>
+        <button class="btn" id="exportJson">导出备份（JSON）</button>
+        <button class="btn danger" id="clearOrders">清空订单</button>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <footer>数据只保存在本机浏览器，不上传服务器；换设备请用「导出备份」带走。</footer>
+    <!-- ===== 任务 ===== -->
+    <section class="view" id="view-tasks">
+      <div class="pagehead"><h1>任务</h1><span class="hint">逾期置顶，处理完打勾</span></div>
+      <div class="card" style="margin-bottom:16px;">
+        <h2>添加任务</h2>
+        <div class="taskform">
+          <input id="tText" placeholder="如：催 Volga 的尾款 / 给 Mekong 发提单草稿">
+          <input id="tDue" type="date">
+          <button class="btn primary" id="addTask">＋ 添加</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>任务清单</h2>
+        <div id="taskList"></div>
+      </div>
+    </section>
+
+    <!-- ===== 单证 ===== -->
+    <section class="view" id="view-docs">
+      <div class="pagehead"><h1>单证</h1><span class="hint">每票五件：商业发票、装箱单、提单、原产地证、报关单，缺哪件一眼看到</span></div>
+      <div class="card">
+        <div class="scroll">
+          <table>
+            <thead><tr><th>订单号</th><th>客户</th><th>商业发票</th><th>装箱单</th><th>提单</th><th>原产地证</th><th>报关单</th><th>进度</th></tr></thead>
+            <tbody id="docBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>外贸工作台 · 数据只保存在本机浏览器，换设备请在订单看板页用「导出备份」带走。</footer>
+  </main>
 </div>
 
 <script>
 (function(){
   'use strict';
   var STAGES = ['已下单','备货中','已出货','运输中','已到港','已清关','已交付'];
+  var STAGE_COLORS = ['#7c8698','#7c8698','#2563eb','#2563eb','#059669','#059669','#17202e'];
   var DOCS = ['invoice','packing','bl','coo','customs'];
   var KEY = 'ft_workbench_v1';
   var db = { orders:[], tasks:[] };
@@ -233,28 +303,37 @@
   }
   function fmtAmt(o){ return isFinite(o.amount) && o.amount!=='' ? Number(o.amount).toLocaleString('zh-CN') + ' ' + o.currency : '金额未填'; }
 
-  // ---------- 视图切换 ----------
-  document.querySelectorAll('.tabs button').forEach(function(b){
+  document.querySelectorAll('.nav button').forEach(function(b){
     b.addEventListener('click', function(){ show(b.dataset.view); });
   });
   document.querySelectorAll('[data-goto]').forEach(function(el){
     el.addEventListener('click', function(){ show(el.dataset.goto); });
   });
   function show(v){
-    document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.view===v); });
+    document.querySelectorAll('.nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.view===v); });
     document.querySelectorAll('.view').forEach(function(s){ s.classList.toggle('on', s.id==='view-'+v); });
     window.scrollTo({top:0});
   }
 
-  // ---------- 总览 ----------
   function renderHome(){
     var os = db.orders, ts = db.tasks;
+    var overdue = os.filter(function(o){ return alertLevel(o)==='overdue'; }).length;
     document.getElementById('stTotal').textContent = os.filter(function(o){ return o.stage!=='已交付'; }).length;
-    document.getElementById('stOverdue').textContent = os.filter(function(o){ return alertLevel(o)==='overdue'; }).length;
+    document.getElementById('stOverdue').textContent = overdue;
     document.getElementById('stSoon').textContent = os.filter(function(o){ return alertLevel(o)==='soon'; }).length;
     document.getElementById('stUnpaid').textContent = os.filter(function(o){ return o.pay!=='已结清' && o.stage!=='已交付'; }).length;
     var tIso = iso(todayD());
-    document.getElementById('stTask').textContent = ts.filter(function(t){ return !t.done && t.due && t.due<=tIso; }).length;
+    var dueN = ts.filter(function(t){ return !t.done && t.due && t.due<=tIso; }).length;
+    document.getElementById('stTask').textContent = dueN;
+
+    var nb = document.getElementById('navBoardCnt');
+    nb.textContent = overdue; nb.classList.toggle('hot', overdue>0);
+    document.getElementById('navHomeCnt').textContent = overdue + dueN;
+    document.getElementById('navHomeCnt').classList.toggle('hot', (overdue+dueN)>0);
+    document.getElementById('navTaskCnt').textContent = ts.filter(function(t){ return !t.done; }).length;
+    document.getElementById('navDocCnt').textContent = os.filter(function(o){
+      o.docs = o.docs||{}; return DOCS.some(function(d){ return !o.docs[d]; }) && o.stage!=='已交付';
+    }).length;
 
     var dueTasks = ts.filter(function(t){ return !t.done; })
       .sort(function(a,b){ return (a.due||'9999') < (b.due||'9999') ? -1 : 1; }).slice(0,5);
@@ -273,25 +352,24 @@
     }).join('') : '<p class="muted">暂无在途订单。</p>';
   }
 
-  // ---------- 时钟 ----------
   var CITIES = [
     {name:'莫斯科', tz:'Europe/Moscow', market:'俄罗斯'},
     {name:'河内', tz:'Asia/Bangkok', market:'越南'},
     {name:'内罗毕', tz:'Africa/Nairobi', market:'肯尼亚'},
     {name:'开普敦', tz:'Africa/Johannesburg', market:'南非'},
-    {name:'上海（本地）', tz:'Asia/Shanghai', market:'本地'}
+    {name:'上海', tz:'Asia/Shanghai', market:'本地'}
   ];
   function renderClocks(){
     var now = new Date();
     document.getElementById('clocks').innerHTML = CITIES.map(function(c){
       var t = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:c.tz}).format(now);
       var h = Number(new Intl.DateTimeFormat('en-US',{hour:'numeric',hour12:false,timeZone:c.tz}).format(now)) % 24;
-      var state = (h>=9 && h<18) ? '工作时间' : (h>=7 && h<22) ? '非工作时段' : '夜间';
-      return '<div class="clock"><div class="city">'+c.name+' · '+c.market+'</div><div class="time">'+t+'</div><div class="off">'+state+'</div></div>';
+      var work = h>=9 && h<18;
+      var state = work ? '工作时间' : (h>=7 && h<22) ? '非工作时段' : '夜间';
+      return '<div class="clock"><div class="city">'+c.name+' · '+c.market+'</div><div class="time">'+t+'</div><div class="off '+(work?'work':'night')+'">'+state+'</div></div>';
     }).join('');
   }
 
-  // ---------- 汇率 ----------
   function fxCalc(){
     var amt = parseFloat(document.getElementById('fxAmt').value);
     var cur = document.getElementById('fxCur').value;
@@ -306,7 +384,6 @@
     document.getElementById(id).addEventListener('input', fxCalc);
   });
 
-  // ---------- 看板 ----------
   function renderBoard(){
     var board = document.getElementById('board');
     board.innerHTML = '';
@@ -314,15 +391,15 @@
       var col = document.createElement('div');
       col.className = 'col'; col.dataset.stage = stage;
       var list = db.orders.filter(function(o){ return o.stage===stage; });
-      col.innerHTML = '<h3>'+stage+'<span class="cnt">'+list.length+'</span></h3>';
+      col.innerHTML = '<h3><span class="sdot" style="background:'+STAGE_COLORS[si]+'"></span>'+stage+'<span class="cnt">'+list.length+'</span></h3>';
       list.forEach(function(o){
         var card = document.createElement('div');
         card.className = 'ocard'; card.draggable = true; card.dataset.no = o.no;
         card.innerHTML = '<div class="no">'+esc(o.no)+'</div>' +
           '<div>'+esc(o.customer)+' · '+esc(o.country)+'</div>' +
           '<div>'+esc(o.product)+'</div>' +
-          '<div>'+fmtAmt(o)+'</div>' +
-          '<div style="margin-top:5px;">'+etaBadge(o)+'</div>' +
+          '<div class="amt">'+fmtAmt(o)+'</div>' +
+          '<div style="margin-top:6px;">'+etaBadge(o)+'</div>' +
           '<div class="mv"><button data-mv="-1" '+(si===0?'disabled':'')+'>← 后退</button>' +
           '<button data-mv="1" '+(si===STAGES.length-1?'disabled':'')+'>推进 →</button></div>';
         card.querySelectorAll('[data-mv]').forEach(function(b){
@@ -348,17 +425,16 @@
     var no = document.getElementById('fNo').value.trim();
     if(!no){ alert('先填订单号'); return; }
     if(db.orders.some(function(o){ return o.no===no; })){ alert('订单号已存在'); return; }
-    var o = { no:no, customer:document.getElementById('fCustomer').value.trim(),
+    db.orders.push({ no:no, customer:document.getElementById('fCustomer').value.trim(),
       country:document.getElementById('fCountry').value.trim(),
       product:document.getElementById('fProduct').value.trim(),
       amount:document.getElementById('fAmount').value,
       currency:document.getElementById('fCurrency').value,
-      eta:document.getElementById('fEta').value, stage:'已下单', pay:'未付', docs:{} };
-    db.orders.push(o); save(); renderAll();
+      eta:document.getElementById('fEta').value, stage:'已下单', pay:'未付', docs:{} });
+    save(); renderAll();
     ['fNo','fCustomer','fCountry','fProduct','fAmount'].forEach(function(id){ document.getElementById(id).value=''; });
   });
 
-  // ---------- 任务 ----------
   function renderTasks(){
     var list = document.getElementById('taskList');
     var tIso = iso(todayD());
@@ -398,7 +474,6 @@
     save(); renderAll();
   });
 
-  // ---------- 单证 ----------
   function renderDocs(){
     var body = document.getElementById('docBody');
     body.innerHTML = db.orders.length ? '' : '<tr><td colspan="8" style="color:var(--sub)">暂无订单。</td></tr>';
@@ -414,12 +489,11 @@
     body.querySelectorAll('[data-doc]').forEach(function(c){
       c.addEventListener('change', function(){
         var o = db.orders.filter(function(x){ return x.no===c.dataset.no; })[0];
-        if(o){ o.docs = o.docs || {}; o.docs[c.dataset.doc] = c.checked; save(); renderDocs(); }
+        if(o){ o.docs = o.docs || {}; o.docs[c.dataset.doc] = c.checked; save(); renderDocs(); renderHome(); }
       });
     });
   }
 
-  // ---------- 数据 ----------
   function demoData(){
     function off(days){ var d=new Date(); d.setDate(d.getDate()+days); return iso(d); }
     return {
